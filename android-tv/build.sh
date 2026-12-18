@@ -21,6 +21,6 @@ mapfile -t files < <(find "$tmp/classes" -name '*.class' | sort)
 "$bt/d8" --min-api 23 --lib "$jar" --output "$tmp/dex" "${files[@]}"
 (cd "$tmp/dex"; zip -q -0 "$tmp/base.apk" classes.dex)
 "$bt/zipalign" -f 4 "$tmp/base.apk" "$tmp/aligned.apk"
-"$bt/apksigner" sign --ks "$key" --ks-pass env:TV_KS_PASS --ks-key-alias toddler-tv --out "$root/out/Toddler-Learning-TV-1.0.apk" "$tmp/aligned.apk"
-"$bt/apksigner" verify --verbose "$root/out/Toddler-Learning-TV-1.0.apk"
-"$bt/zipalign" -c 4 "$root/out/Toddler-Learning-TV-1.0.apk"
+"$bt/apksigner" sign --ks "$key" --ks-pass env:TV_KS_PASS --ks-key-alias toddler-tv --out "$root/out/Jays-Learning-TV-1.0.apk" "$tmp/aligned.apk"
+"$bt/apksigner" verify --verbose "$root/out/Jays-Learning-TV-1.0.apk"
+"$bt/zipalign" -c 4 "$root/out/Jays-Learning-TV-1.0.apk"

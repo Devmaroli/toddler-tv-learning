@@ -19,6 +19,9 @@ public final class MainActivity extends Activity {
     private WebView web;
     private TextToSpeech speech;
     private volatile boolean speechReady;
+    private volatile boolean speechFailed;
+    private String pendingLine;
+    private boolean firstLesson = true;
     private boolean pageReady;
     private boolean stopped;
 
@@ -77,34 +80,72 @@ public final class MainActivity extends Activity {
     }
 
     private void initSpeech(int status) {
-        if (stopped || status != TextToSpeech.SUCCESS || speech == null) return;
-        Set<Voice> voices = speech.getVoices();
+        if (stopped || speech == null) return;
+        if (status != TextToSpeech.SUCCESS || !useEnglishVoice()) {
+            speechFailed = true;
+            pendingLine = null;
+            return;
+        }
+        speech.setSpeechRate(0.85f);
+        speech.setPitch(1.1f);
+        // Open the audio path before the first real lesson. Android TV drops a cold utterance.
+        speech.playSilentUtterance(1, TextToSpeech.QUEUE_ADD, "warmup");
+        speechReady = true;
+        String pending = pendingLine;
+        pendingLine = null;
+        if (pending != null) speakLesson(pending);
+    }
+
+    private boolean useEnglishVoice() {
         Voice best = null;
-        if (voices != null) for (Voice voice : voices) {
-            if (voice.isNetworkConnectionRequired() || !voice.getLocale().getLanguage().equals("en")) continue;
-            if (voice.getFeatures() != null && voice.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) continue;
-            if (best == null || (!Locale.US.equals(best.getLocale()) && Locale.US.equals(voice.getLocale()))) best = voice;
+        try {
+            Set<Voice> voices = speech.getVoices();
+            if (voices != null) for (Voice voice : voices) {
+                if (voice == null || voice.getLocale() == null) continue;
+                String language = voice.getLocale().getLanguage();
+                if (language == null || !language.equals("en") || voice.isNetworkConnectionRequired()) continue;
+                if (voice.getFeatures() != null && voice.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) continue;
+                if (best == null || (!Locale.US.equals(best.getLocale()) && Locale.US.equals(voice.getLocale()))) best = voice;
+            }
+        } catch (RuntimeException ignored) {
+            best = null;
         }
-        if (best != null && speech.setVoice(best) == TextToSpeech.SUCCESS) {
-            speech.setSpeechRate(0.85f);
-            speech.setPitch(1.1f);
-            speechReady = true;
+        if (best != null && speech.setVoice(best) == TextToSpeech.SUCCESS) return true;
+        int lang = speech.setLanguage(Locale.US);
+        return lang == TextToSpeech.LANG_AVAILABLE
+            || lang == TextToSpeech.LANG_COUNTRY_AVAILABLE
+            || lang == TextToSpeech.LANG_COUNTRY_VAR_AVAILABLE;
+    }
+
+    private void speakLesson(String line) {
+        if (firstLesson) {
+            // Keep the opener silent so Android TV does not swallow the first words.
+            speech.playSilentUtterance(1, TextToSpeech.QUEUE_ADD, "warmup");
+            speech.speak(line, TextToSpeech.QUEUE_ADD, null, "lesson");
+            firstLesson = false;
+            return;
         }
+        speech.speak(line, TextToSpeech.QUEUE_FLUSH, null, "lesson");
     }
 
     public final class SpeechBridge {
         @JavascriptInterface public boolean speak(final String line) {
-            if (!speechReady || line == null || !line.matches("[A-Za-z0-9 .,!-]{1,160}")) return false;
+            if (stopped || speechFailed || line == null || !line.matches("[A-Za-z0-9 .,!-]{1,160}")) return false;
             runOnUiThread(new Runnable() {
                 @Override public void run() {
-                    if (!stopped && speechReady) speech.speak(line, TextToSpeech.QUEUE_FLUSH, null, "lesson");
+                    if (stopped || speech == null || speechFailed) return;
+                    if (speechReady) speakLesson(line);
+                    else pendingLine = line;
                 }
             });
             return true;
         }
         @JavascriptInterface public void stop() {
             runOnUiThread(new Runnable() {
-                @Override public void run() { if (!stopped && speech != null) speech.stop(); }
+                @Override public void run() {
+                    pendingLine = null;
+                    if (!stopped && speech != null) speech.stop();
+                }
             });
         }
     }
@@ -148,6 +189,7 @@ public final class MainActivity extends Activity {
     @Override protected void onDestroy() {
         stopped = true;
         speechReady = false;
+        pendingLine = null;
         if (speech != null) speech.shutdown();
         if (web != null) {
             web.removeJavascriptInterface("ToddlerTvNative");
