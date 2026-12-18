@@ -1,6 +1,6 @@
-# Toddler TV Learning App (4K Android TV)
+# Jay's Learning (4K Android TV)
 
-A self-contained, single-file HTML learning app built for 4K Android TV (`1920×1080` and `3840×2160`) with full D-pad remote navigation.
+Series 1 (Alphabet and Numbers). A self-contained, single-file HTML learning app built for 4K Android TV (`1920×1080` and `3840×2160`) with full D-pad remote navigation.
 
 ## Features
 - **Two Separate Tracks:** Numbers (`1–20`) and Alphabet (`A–Z`), never mixed.
@@ -14,3 +14,23 @@ A self-contained, single-file HTML learning app built for 4K Android TV (`1920×
 
 ## Usage
 Open `index.html` directly in any browser or Android TV WebView/browser, or enable GitHub Pages on the `main` branch.
+
+## Android TV APK
+
+The `android-tv/` wrapper packages the same HTML into a full-screen Android TV
+app with D-pad navigation, a TV launcher banner, and no network permission.
+It requires Android TV 6.0 (API 23) or later. **Say It** uses an installed
+offline English text-to-speech voice; the app shows an unavailable message
+if the TV lacks one.
+
+To build locally on Linux, install JDK 17 or later, Python 3, `zip`, and Android
+SDK platform 35 and build tools 35.0.0. Set `ANDROID_HOME` and
+`TV_KEYSTORE` (an absolute path to a private PKCS12 keystore with the alias
+`toddler-tv`), and set `TV_KS_PASS` privately in your shell. Run
+`./android-tv/build.sh` from the repository root. The signed APK is written to
+`android-tv/out/Jays-Learning-TV-1.0.apk`. Keep the signing key private and
+reuse it for updates. For sideloading with a connected development device:
+
+```bash
+adb install -r android-tv/out/Jays-Learning-TV-1.0.apk
+```
