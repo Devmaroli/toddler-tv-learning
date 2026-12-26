@@ -1,0 +1,6 @@
+/assets/
+/out/
+/private/
+*.jks
+*.p12
+*.keystore
